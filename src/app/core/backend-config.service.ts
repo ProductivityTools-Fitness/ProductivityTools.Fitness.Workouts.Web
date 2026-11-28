@@ -23,6 +23,12 @@ export const PROD_BACKEND_OPTIONS: readonly BackendOption[] = [
     isBackup: true,
   },
   {
+    id: 'm910q-u',
+    label: 'M910q-u (backup)',
+    url: 'https://fitness-workouts-api-m910q-u.productivitytools.top/api',
+    isBackup: true,
+  },
+  {
     id: 'ubuntu',
     label: 'Ubuntu (backup)',
     url: 'https://fitness-workouts-api-ubuntu.productivitytools.top/api',
