@@ -1,0 +1,291 @@
+<div class="coach-container">
+  <div class="coach-header">
+    <div>
+      <h2>Trener AI</h2>
+      <p class="subtitle">Planuje treningi na podstawie Twojej historii (90 dni) i profilu, gotowe do zapisu jako PLANNED.</p>
+    </div>
+    @if (status(); as s) {
+      <span class="model-badge" [class.unconfigured]="!s.configured">
+        {{ s.configured ? '✨ ' + s.model : '⚠️ Brak GEMINI_API_KEY' }}
+      </span>
+    }
+  </div>
+
+  @if (status() && !status()!.configured) {
+    <div class="warning-banner">
+      Na wybranym backendzie nie skonfigurowano jeszcze zmiennej <code>GEMINI_API_KEY</code>.
+      Dodaj klucz z Google AI Studio jako secret <code>GEMINI_API_KEY</code> w GitHub Actions.
+    </div>
+  }
+
+  <div class="tabs" role="tablist">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'planner'"
+      (click)="activeTab.set('planner')"
+    >
+      🏋️ Zaplanuj trening
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'chat'"
+      (click)="activeTab.set('chat')"
+    >
+      💬 Czat z trenerem
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'profile'"
+      (click)="activeTab.set('profile')"
+    >
+      ⚙️ Mój profil
+    </button>
+  </div>
+
+  @if (activeTab() === 'planner') {
+    <div class="card">
+      <div class="quick-chips">
+        @for (item of quickPrompts; track item.label) {
+          <button type="button" class="chip-btn" (click)="useQuickPrompt(item)">
+            {{ item.label }}
+          </button>
+        }
+      </div>
+
+      <div class="form-row">
+        <label for="plan-prompt" class="field-label">Jaki trening chcesz zaplanować?</label>
+        <textarea
+          id="plan-prompt"
+          rows="3"
+          class="text-area"
+          [(ngModel)]="planPrompt"
+          placeholder="Np. Jutro sobota, fundament w klatce, 45 min. W czwartek robiłem klatkę, w niedzielę biegnę 14 km..."
+        ></textarea>
+      </div>
+
+      <div class="planner-controls">
+        <label class="duration-field">
+          <span>Czas (min):</span>
+          <input
+            type="number"
+            min="15"
+            max="180"
+            step="5"
+            class="num-input"
+            [(ngModel)]="planDurationMinutes"
+          />
+        </label>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="generatePlan()"
+          [disabled]="isGeneratingPlan()"
+        >
+          {{ isGeneratingPlan() ? 'Generowanie planu...' : '✨ Wygeneruj plan' }}
+        </button>
+      </div>
+
+      @if (planError()) {
+        <div class="error-box">{{ planError() }}</div>
+      }
+    </div>
+
+    @if (generatedPlan(); as plan) {
+      <div class="card plan-preview">
+        <div class="plan-header">
+          <h3>{{ plan.title }}</h3>
+          <span class="planned-pill">PLANNED</span>
+        </div>
+
+        @if (plan.coachSummary) {
+          <p class="coach-summary">{{ plan.coachSummary }}</p>
+        }
+
+        <div class="plan-exercises">
+          @for (ex of plan.exercises; track ex.exerciseId; let i = $index) {
+            <div class="plan-exercise-row">
+              <div class="plan-ex-title">
+                <strong>{{ i + 1 }}. {{ ex.exerciseName }}</strong>
+                <span class="plan-ex-meta">
+                  @if (ex.targetMuscle) { {{ ex.targetMuscle }} }
+                  @if (ex.equipmentCategory) { · {{ ex.equipmentCategory }} }
+                  @if (ex.restTimerSeconds) { · przerwa {{ ex.restTimerSeconds }}s }
+                </span>
+              </div>
+              <div class="plan-ex-sets">{{ formatSetsSummary(ex) }}</div>
+              @if (ex.notes) {
+                <div class="plan-ex-notes">{{ ex.notes }}</div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="plan-actions">
+          <button
+            type="button"
+            class="btn btn-success"
+            (click)="applyGeneratedPlan()"
+            [disabled]="isApplyingPlan()"
+          >
+            {{ isApplyingPlan() ? 'Zapisywanie...' : '✓ Zapisz jako zaplanowany trening' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="generatePlan()"
+            [disabled]="isGeneratingPlan() || isApplyingPlan()"
+          >
+            ↻ Wygeneruj ponownie
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'chat') {
+    <div class="card chat-card">
+      @if (chatMessages().length === 0) {
+        <div class="chat-empty">
+          <p>Zapytaj trenera o progres, objętość, technikę lub korektę planu:</p>
+          <div class="quick-chips">
+            @for (q of quickQuestions; track q) {
+              <button type="button" class="chip-btn" (click)="askQuickQuestion(q)">
+                {{ q }}
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="chat-toolbar">
+          <span>Historia rozmowy ({{ chatMessages().length }})</span>
+          <button type="button" class="btn-link" (click)="clearChat()">Wyczyść</button>
+        </div>
+        <div class="chat-messages">
+          @for (msg of chatMessages(); track $index) {
+            <div class="chat-bubble" [class.bubble-user]="msg.role === 'user'" [class.bubble-model]="msg.role === 'model'">
+              <div class="bubble-role">{{ msg.role === 'user' ? 'Ty' : 'Trener AI' }}</div>
+              <div class="bubble-content">{{ msg.content }}</div>
+            </div>
+          }
+          @if (isSendingChat()) {
+            <div class="chat-bubble bubble-model bubble-loading">Trener AI analizuje Twoje treningi...</div>
+          }
+        </div>
+      }
+
+      @if (chatError()) {
+        <div class="error-box">{{ chatError() }}</div>
+      }
+
+      <div class="chat-input-row">
+        <textarea
+          rows="2"
+          class="text-area"
+          [(ngModel)]="chatInput"
+          (keydown.control.enter)="sendChatMessage()"
+          placeholder="Zadaj pytanie trenerowi... (Ctrl+Enter aby wysłać)"
+          [disabled]="isSendingChat()"
+        ></textarea>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="sendChatMessage()"
+          [disabled]="isSendingChat() || !chatInput.trim()"
+        >
+          {{ isSendingChat() ? '...' : 'Wyślij' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'profile') {
+    <div class="card">
+      <p class="profile-hint">
+        Te informacje są automatycznie dołączane do każdego zapytania do Trenera AI — nie musisz ich powtarzać.
+      </p>
+
+      <div class="form-row">
+        <label for="prof-goal" class="field-label">Główny cel</label>
+        <input
+          id="prof-goal"
+          type="text"
+          class="text-input"
+          [(ngModel)]="profile.goal"
+          placeholder="Np. Budowa masy mięśniowej (hipertrofia)"
+        />
+      </div>
+
+      <div class="form-row">
+        <label for="prof-schedule" class="field-label">Grafik tygodniowy</label>
+        <textarea
+          id="prof-schedule"
+          rows="3"
+          class="text-area"
+          [(ngModel)]="profile.weeklySchedule"
+          placeholder="Np. Poniedziałek: dom (hantle), Wtorek: stretching, Środa: bieg 5km, Czwartek: siłownia, Piątek: pływanie 1km, Sobota: siłownia (klatka), Niedziela: bieg 14km"
+        ></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="prof-equipment" class="field-label">Sprzęt i preferencje</label>
+        <textarea
+          id="prof-equipment"
+          rows="2"
+          class="text-area"
+          [(ngModel)]="profile.equipmentNotes"
+          placeholder="Np. W sobotę lubię ćwiczenia w klatce ze sztangą; w domu mam hantle do 32 kg"
+        ></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="prof-injuries" class="field-label">Kontuzje / ograniczenia</label>
+        <textarea
+          id="prof-injuries"
+          rows="2"
+          class="text-area"
+          [(ngModel)]="profile.injuriesNotes"
+          placeholder="Np. Niedawny ból dolnych pleców — nie przeciążać lędźwi przed biegiem 14 km"
+        ></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="prof-duration" class="field-label">Domyślny czas treningu (min)</label>
+        <input
+          id="prof-duration"
+          type="number"
+          min="15"
+          max="180"
+          step="5"
+          class="num-input"
+          [(ngModel)]="profile.preferredDurationMinutes"
+        />
+      </div>
+
+      <div class="form-row">
+        <label for="prof-custom" class="field-label">Dodatkowe wskazówki dla trenera</label>
+        <textarea
+          id="prof-custom"
+          rows="2"
+          class="text-area"
+          [(ngModel)]="profile.customInstructions"
+          placeholder="Np. Stosuj podwójną progresję (3x6-8 lub 3x8-10), pilnuj bocznego i tylnego aktonu barków"
+        ></textarea>
+      </div>
+
+      <div class="profile-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="saveProfile()"
+          [disabled]="isSavingProfile() || isLoadingProfile()"
+        >
+          {{ isSavingProfile() ? 'Zapisywanie...' : '💾 Zapisz profil' }}
+        </button>
+      </div>
+    </div>
+  }
+</div>
