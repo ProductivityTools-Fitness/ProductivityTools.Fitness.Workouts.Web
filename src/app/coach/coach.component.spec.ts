@@ -82,16 +82,35 @@ describe('CoachComponent', () => {
     expect(navSpy).toHaveBeenCalledWith(['/workouts/detail'], { queryParams: { workoutId: 505 } });
   });
 
-  it('should send chat message and append model reply', () => {
+  it('should send chat message and append model reply and debug trace when debugMode is on', () => {
     const chatSpy = vi.spyOn(coachService, 'chat').mockReturnValue(
-      of({ reply: 'Świetny progres!', model: 'gemini-2.5-flash' }),
+      of({
+        reply: 'Świetny progres!',
+        model: 'gemini-3.8-flash',
+        debug: {
+          model: 'gemini-3.8-flash',
+          durationMs: 250,
+          promptTokenCount: 800,
+          candidatesTokenCount: 40,
+          totalTokenCount: 840,
+          systemInstruction: 'System prompt',
+          sentMessages: [{ role: 'user', content: 'Jak mój progres?' }],
+          rawResponse: 'Świetny progres!',
+        },
+      }),
     );
+
+    component.toggleDebugMode();
+    expect(component.debugMode()).toBe(true);
 
     component.chatInput = 'Jak mój progres?';
     component.sendChatMessage();
+    fixture.detectChanges();
 
-    expect(chatSpy).toHaveBeenCalled();
+    expect(chatSpy).toHaveBeenCalledWith(expect.objectContaining({ debug: true }));
     expect(component.chatMessages().length).toBe(2);
     expect(component.chatMessages()[1].content).toBe('Świetny progres!');
+    expect(component.debugLogs().length).toBe(1);
+    expect(component.debugLogs()[0].info.totalTokenCount).toBe(840);
   });
 });

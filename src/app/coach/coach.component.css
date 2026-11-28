@@ -400,3 +400,175 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.header-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.debug-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  transition: all 0.15s ease;
+}
+
+.debug-toggle-btn:hover {
+  background: #e2e8f0;
+}
+
+.debug-toggle-btn.active {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #0f172a;
+}
+
+.debug-panel {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.debug-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.debug-panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.debug-panel-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.btn-sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.debug-empty {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #64748b;
+  font-style: italic;
+}
+
+.debug-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.debug-entry {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.debug-entry-summary {
+  padding: 0.55rem 0.75rem;
+  background: #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #334155;
+}
+
+.debug-tag {
+  background: #2563eb;
+  color: #ffffff;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+.debug-tokens {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  color: #0f766e;
+  background: #ccfbf1;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+}
+
+.debug-entry-body {
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.debug-sub summary {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  margin-bottom: 0.3rem;
+}
+
+.debug-pre {
+  margin: 0.25rem 0 0;
+  padding: 0.6rem 0.75rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.debug-sent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.debug-sent-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.debug-role {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.debug-role.role-model {
+  background: #dcfce7;
+  color: #15803d;
+}

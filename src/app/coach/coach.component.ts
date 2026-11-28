@@ -5,6 +5,7 @@ import { CoachService } from './coach.service';
 import { NotificationService } from '../notification/notification.service';
 import {
   ChatMessage,
+  CoachDebugInfo,
   CoachProfile,
   CoachStatus,
   PlannedExercise,
@@ -12,6 +13,13 @@ import {
 } from './models/coach';
 
 export type CoachTab = 'planner' | 'chat' | 'profile';
+
+export interface DebugExchange {
+  id: number;
+  endpoint: 'plan-workout' | 'chat';
+  timestamp: string;
+  info: CoachDebugInfo;
+}
 
 @Component({
   selector: 'app-coach',
@@ -26,6 +34,9 @@ export class CoachComponent implements OnInit {
 
   activeTab = signal<CoachTab>('planner');
   status = signal<CoachStatus | null>(null);
+  debugMode = signal<boolean>(false);
+  debugLogs = signal<DebugExchange[]>([]);
+  private nextDebugId = 1;
 
   // Planner state
   planPrompt = '';
@@ -143,10 +154,14 @@ export class CoachComponent implements OnInit {
         prompt: this.planPrompt.trim() || 'Zaplanuj mój kolejny trening siłowy.',
         durationMinutes: this.planDurationMinutes || 45,
         lookbackDays: 90,
+        debug: this.debugMode(),
       })
       .subscribe({
         next: (plan) => {
           this.generatedPlan.set(plan);
+          if (plan.debug) {
+            this.recordDebug('plan-workout', plan.debug);
+          }
           this.isGeneratingPlan.set(false);
         },
         error: (err) => {
@@ -212,10 +227,14 @@ export class CoachComponent implements OnInit {
         message: text,
         history,
         lookbackDays: 90,
+        debug: this.debugMode(),
       })
       .subscribe({
         next: (res) => {
           this.chatMessages.update((msgs) => [...msgs, { role: 'model', content: res.reply }]);
+          if (res.debug) {
+            this.recordDebug('chat', res.debug);
+          }
           this.isSendingChat.set(false);
         },
         error: (err) => {
@@ -231,5 +250,23 @@ export class CoachComponent implements OnInit {
   clearChat(): void {
     this.chatMessages.set([]);
     this.chatError.set(null);
+  }
+
+  toggleDebugMode(): void {
+    this.debugMode.update((v) => !v);
+  }
+
+  clearDebugLogs(): void {
+    this.debugLogs.set([]);
+  }
+
+  private recordDebug(endpoint: 'plan-workout' | 'chat', info: CoachDebugInfo): void {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const timestamp = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    this.debugLogs.update((prev) => [
+      { id: this.nextDebugId++, endpoint, timestamp, info },
+      ...prev,
+    ]);
   }
 }

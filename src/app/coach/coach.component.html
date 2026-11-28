@@ -4,11 +4,23 @@
       <h2>Trener AI</h2>
       <p class="subtitle">Planuje treningi na podstawie Twojej historii (90 dni) i profilu, gotowe do zapisu jako PLANNED.</p>
     </div>
-    @if (status(); as s) {
-      <span class="model-badge" [class.unconfigured]="!s.configured">
-        {{ s.configured ? '✨ ' + s.model : '⚠️ Brak GEMINI_API_KEY' }}
-      </span>
-    }
+    <div class="header-badges">
+      @if (status(); as s) {
+        <span class="model-badge" [class.unconfigured]="!s.configured">
+          {{ s.configured ? '✨ ' + s.model : '⚠️ Brak GEMINI_API_KEY' }}
+        </span>
+      }
+      <button
+        type="button"
+        class="debug-toggle-btn"
+        [class.active]="debugMode()"
+        (click)="toggleDebugMode()"
+        [attr.aria-pressed]="debugMode()"
+        title="Pokaż surowe wiadomości wysyłane do Gemini i odbierane z Gemini"
+      >
+        🐞 Debug: {{ debugMode() ? 'ON' : 'OFF' }}
+      </button>
+    </div>
   </div>
 
   @if (status() && !status()!.configured) {
@@ -286,6 +298,68 @@
           {{ isSavingProfile() ? 'Zapisywanie...' : '💾 Zapisz profil' }}
         </button>
       </div>
+    </div>
+  }
+
+  @if (debugMode()) {
+    <div class="card debug-panel">
+      <div class="debug-panel-header">
+        <div>
+          <h3>🐞 Gemini Debug Inspector ({{ debugLogs().length }})</h3>
+          <p class="debug-panel-hint">
+            Każde zapytanie w trybie Debug pokazuje dokładny <code>systemInstruction</code>, wszystkie wysłane wiadomości <code>contents</code>, surową odpowiedź oraz zużycie tokenów.
+          </p>
+        </div>
+        @if (debugLogs().length > 0) {
+          <button type="button" class="btn btn-secondary btn-sm" (click)="clearDebugLogs()">
+            Wyczyść logi
+          </button>
+        }
+      </div>
+
+      @if (debugLogs().length === 0) {
+        <p class="debug-empty">Wyślij wiadomość w czacie lub wygeneruj plan, aby zobaczyć surowe dane z Gemini.</p>
+      } @else {
+        <div class="debug-entries">
+          @for (entry of debugLogs(); track entry.id) {
+            <details class="debug-entry" [open]="$first">
+              <summary class="debug-entry-summary">
+                <span class="debug-tag">{{ entry.endpoint }}</span>
+                <span class="debug-meta">[{{ entry.timestamp }}] {{ entry.info.model }} · {{ entry.info.durationMs }} ms</span>
+                @if (entry.info.totalTokenCount != null) {
+                  <span class="debug-tokens">
+                    tokeny: in {{ entry.info.promptTokenCount ?? '?' }} / out {{ entry.info.candidatesTokenCount ?? '?' }} / razem {{ entry.info.totalTokenCount }}
+                  </span>
+                }
+              </summary>
+
+              <div class="debug-entry-body">
+                <details class="debug-sub">
+                  <summary>1. systemInstruction ({{ entry.info.systemInstruction.length }} znaków)</summary>
+                  <pre class="debug-pre">{{ entry.info.systemInstruction }}</pre>
+                </details>
+
+                <details class="debug-sub" open>
+                  <summary>2. Wysłane wiadomości — contents ({{ entry.info.sentMessages.length }})</summary>
+                  <div class="debug-sent-list">
+                    @for (m of entry.info.sentMessages; track $index) {
+                      <div class="debug-sent-msg">
+                        <span class="debug-role" [class.role-model]="m.role === 'model'">{{ m.role }}</span>
+                        <pre class="debug-pre">{{ m.content }}</pre>
+                      </div>
+                    }
+                  </div>
+                </details>
+
+                <details class="debug-sub" open>
+                  <summary>3. Odebrana surowa odpowiedź ({{ entry.info.rawResponse.length }} znaków)</summary>
+                  <pre class="debug-pre">{{ entry.info.rawResponse }}</pre>
+                </details>
+              </div>
+            </details>
+          }
+        </div>
+      }
     </div>
   }
 </div>
