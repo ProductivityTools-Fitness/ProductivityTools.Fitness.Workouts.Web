@@ -180,7 +180,11 @@
           @for (msg of chatMessages(); track $index) {
             <div class="chat-bubble" [class.bubble-user]="msg.role === 'user'" [class.bubble-model]="msg.role === 'model'">
               <div class="bubble-role">{{ msg.role === 'user' ? 'Ty' : 'Trener AI' }}</div>
-              <div class="bubble-content">{{ msg.content }}</div>
+              @if (msg.role === 'model') {
+                <div class="bubble-content markdown-body" [innerHTML]="msg.content | markdown"></div>
+              } @else {
+                <div class="bubble-content">{{ msg.content }}</div>
+              }
             </div>
           }
           @if (isSendingChat()) {

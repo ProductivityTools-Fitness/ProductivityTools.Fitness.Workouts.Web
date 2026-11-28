@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CoachService } from './coach.service';
 import { NotificationService } from '../notification/notification.service';
+import { MarkdownPipe } from './markdown.pipe';
 import {
   ChatMessage,
   CoachDebugInfo,
@@ -23,7 +24,7 @@ export interface DebugExchange {
 
 @Component({
   selector: 'app-coach',
-  imports: [FormsModule],
+  imports: [FormsModule, MarkdownPipe],
   templateUrl: './coach.component.html',
   styleUrl: './coach.component.css',
 })

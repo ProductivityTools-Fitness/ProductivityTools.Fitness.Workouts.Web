@@ -369,6 +369,104 @@
   border: 1px solid #e2e8f0;
   align-self: flex-start;
   max-width: 95%;
+  white-space: normal;
+}
+
+:host ::ng-deep .markdown-body :first-child {
+  margin-top: 0;
+}
+
+:host ::ng-deep .markdown-body :last-child {
+  margin-bottom: 0;
+}
+
+:host ::ng-deep .markdown-body .md-h {
+  margin: 0.75rem 0 0.35rem;
+  color: #0f172a;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+:host ::ng-deep .markdown-body .md-h1,
+:host ::ng-deep .markdown-body .md-h2 {
+  font-size: 1.08rem;
+}
+
+:host ::ng-deep .markdown-body .md-h3 {
+  font-size: 1rem;
+}
+
+:host ::ng-deep .markdown-body .md-h4 {
+  font-size: 0.93rem;
+}
+
+:host ::ng-deep .markdown-body .md-p {
+  margin: 0.4rem 0;
+}
+
+:host ::ng-deep .markdown-body .md-ul,
+:host ::ng-deep .markdown-body .md-ol {
+  margin: 0.35rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+:host ::ng-deep .markdown-body li {
+  margin: 0.2rem 0;
+}
+
+:host ::ng-deep .markdown-body .md-li-nested {
+  margin-left: 1rem;
+  list-style-type: circle;
+}
+
+:host ::ng-deep .markdown-body .md-code {
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 0.08rem 0.32rem;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+}
+
+:host ::ng-deep .markdown-body .md-pre {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.75rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+:host ::ng-deep .markdown-body .md-hr {
+  border: none;
+  border-top: 1px solid #cbd5e1;
+  margin: 0.75rem 0;
+}
+
+:host ::ng-deep .markdown-body .md-table-wrap {
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+:host ::ng-deep .markdown-body .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: #ffffff;
+}
+
+:host ::ng-deep .markdown-body .md-table th,
+:host ::ng-deep .markdown-body .md-table td {
+  border: 1px solid #cbd5e1;
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+}
+
+:host ::ng-deep .markdown-body .md-table th {
+  background: #f1f5f9;
+  font-weight: 700;
 }
 
 .bubble-loading {
