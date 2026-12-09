@@ -14,7 +14,7 @@ import { NotificationService } from '../../notification/notification.service';
 export type SetField = 'weight' | 'reps' | 'duration' | 'distance';
 
 /** Same fallback the API uses when a user has no default rest time configured. */
-const DEFAULT_REST_SECONDS = 90;
+const DEFAULT_REST_SECONDS = 60;
 
 @Component({
   selector: 'app-workout-detail',
