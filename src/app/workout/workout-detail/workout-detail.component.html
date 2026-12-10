@@ -102,6 +102,17 @@
       <div class="exercises-section">
         <div class="section-header">
           <h3>Exercises ({{ workout()!.exercises?.length || 0 }})</h3>
+          <button
+            type="button"
+            class="btn-sound-toggle"
+            [class.muted]="!timerSound.enabled()"
+            (click)="timerSound.toggle()"
+            [title]="timerSound.enabled() ? 'Timer sound on - click to mute' : 'Timer sound off - click to unmute'"
+            [attr.aria-pressed]="timerSound.enabled()"
+          >
+            {{ timerSound.enabled() ? '🔔' : '🔕' }}
+            <span class="sound-label">{{ timerSound.enabled() ? 'Sound on' : 'Muted' }}</span>
+          </button>
         </div>
 
         @if (workout()!.exercises && workout()!.exercises!.length > 0) {
@@ -226,9 +237,15 @@
                       </button>
                     </div>
                   } @else if (isResting(item)) {
-                    <span class="rest-timer resting" title="Rest in progress">
-                      ⏱ {{ formatSetDuration(restRemainingSeconds(item)) }}
-                      <button type="button" class="btn-skip-rest" (click)="skipRest()" title="Skip rest">Skip</button>
+                    <span
+                      class="rest-timer resting"
+                      [class.overtime]="isRestOvertime(item)"
+                      [title]="isRestOvertime(item) ? 'Rest is over - time past the planned break' : 'Rest in progress'"
+                    >
+                      ⏱ {{ formatRestRemaining(item) }}
+                      <button type="button" class="btn-skip-rest" (click)="skipRest()" title="Stop the rest timer">
+                        {{ isRestOvertime(item) ? 'Stop' : 'Skip' }}
+                      </button>
                     </span>
                   } @else if (!isReadOnly()) {
                     <button
@@ -351,8 +368,11 @@
                                   />
                                 } @else {
                                   <div class="duration-cell">
-                                    <div class="cell-display" [class.readonly]="isReadOnly()" [class.timing]="isTimerRunning(set)" [title]="isReadOnly() ? '' : 'Click to edit time (seconds or m:ss)'">
+                                    <div class="cell-display" [class.readonly]="isReadOnly()" [class.timing]="isTimerRunning(set)" [class.past-target]="isTimerPastTarget(set)" [title]="isReadOnly() ? '' : 'Click to edit time (seconds or m:ss)'">
                                       <span class="cell-val">{{ displaySetDuration(set) }}</span>
+                                      @if (timerTargetSeconds(set); as target) {
+                                        <span class="timer-target" title="Time from the previous workout - beeps when reached">/ {{ formatSetDuration(target) }}</span>
+                                      }
                                     </div>
                                     @if (!isReadOnly()) {
                                       <div class="timer-controls">

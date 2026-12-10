@@ -1351,6 +1351,57 @@ describe('WorkoutDetailComponent', () => {
       expect(component.displaySetDuration(set)).toBe('0:00');
     });
 
+    it('should beep once when the counter reaches the previous time', () => {
+      const workoutService = TestBed.inject(WorkoutService);
+      const set = carriedOverSet(); // 1:15 from the last workout
+      setUpWorkout(set);
+      vi.spyOn(workoutService, 'saveSet').mockReturnValue(of({ ...set, durationSeconds: 80 }));
+      const beepSpy = vi.spyOn(component.timerSound, 'beep').mockImplementation(() => undefined);
+      // The 1s tick must be created under fake timers so advanceTimersByTime drives it.
+      component.stopDurationTimer();
+
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-09-07T12:00:00Z'));
+      try {
+        component.toggleTimer(set);
+        expect(component.timerTargetSeconds(set)).toBe(75);
+
+        // advanceTimersByTime also moves the mocked clock, so the ticks see real elapsed time.
+        vi.advanceTimersByTime(74_000); // interval ticks up to 1:14
+        expect(beepSpy).not.toHaveBeenCalled();
+        expect(component.isTimerPastTarget(set)).toBe(false);
+
+        vi.advanceTimersByTime(6_000); // crosses 1:15 and keeps running
+        expect(beepSpy).toHaveBeenCalledTimes(1);
+        expect(component.isTimerPastTarget(set)).toBe(true);
+
+        component.toggleTimer(set);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should not set a target when resuming a time measured in this workout', () => {
+      const workoutService = TestBed.inject(WorkoutService);
+      const set = carriedOverSet();
+      setUpWorkout(set);
+      vi.spyOn(workoutService, 'saveSet').mockReturnValue(of({ ...set, durationSeconds: 10 }));
+
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-09-07T12:00:00Z'));
+      try {
+        component.toggleTimer(set);
+        vi.setSystemTime(new Date('2026-09-07T12:00:10Z'));
+        component.toggleTimer(set); // stop at 0:10 - now measured in this session
+
+        component.toggleTimer(set); // resume
+        expect(component.timerTargetSeconds(set)).toBeNull();
+        component.toggleTimer(set);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should render the counter button in the time column', () => {
       setUpWorkout(carriedOverSet());
       fixture.detectChanges();
@@ -1433,6 +1484,46 @@ describe('WorkoutDetailComponent', () => {
 
         component.currentTime.set(new Date('2026-09-07T12:00:45Z'));
         expect(component.restRemainingSeconds(item)).toBe(15);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should keep counting into negative time after the rest is over', () => {
+      const workoutService = TestBed.inject(WorkoutService);
+      const item = { ...plankItem(), restTimerSeconds: 60 };
+      setUpWorkout(item);
+      const set = item.sets[0];
+
+      vi.spyOn(workoutService, 'saveSet').mockReturnValue(of({ ...set, isCompleted: true }));
+
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-09-07T12:00:00Z'));
+      try {
+        component.completeSet(set, item);
+
+        const beepSpy = vi.spyOn(component.timerSound, 'beep').mockImplementation(() => undefined);
+
+        // Planned rest elapses: beep + notification fire, but the timer stays on.
+        vi.advanceTimersByTime(60_000);
+        expect(beepSpy).toHaveBeenCalledTimes(1);
+        component.currentTime.set(new Date('2026-09-07T12:01:00Z'));
+        expect(component.isResting(item)).toBe(true);
+        expect(component.restRemainingSeconds(item)).toBe(0);
+        expect(component.isRestOvertime(item)).toBe(false);
+
+        component.currentTime.set(new Date('2026-09-07T12:01:15Z'));
+        expect(component.restRemainingSeconds(item)).toBe(-15);
+        expect(component.isRestOvertime(item)).toBe(true);
+        expect(component.formatRestRemaining(item)).toBe('-0:15');
+
+        fixture.detectChanges();
+        const badge = (fixture.nativeElement as HTMLElement).querySelector('.rest-timer.resting');
+        expect(badge?.classList.contains('overtime')).toBe(true);
+        expect(badge?.textContent).toContain('-0:15');
+
+        component.skipRest();
+        expect(component.isResting(item)).toBe(false);
       } finally {
         vi.useRealTimers();
       }

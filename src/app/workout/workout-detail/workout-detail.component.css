@@ -454,6 +454,13 @@
   animation: timer-pulse 1s ease-in-out infinite;
 }
 
+/* Planned rest is over - the timer counts how late the next set is. */
+.rest-timer.resting.overtime {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
 .wakelock-badge {
   cursor: pointer;
   font-family: inherit;
@@ -713,6 +720,45 @@
   border-color: #16a34a;
   background-color: #f0fdf4;
   color: #15803d;
+}
+
+/* Stopwatch has reached the previous workout's time. */
+.cell-display.timing.past-target {
+  border-color: #2563eb;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.timer-target {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+  margin-left: 0.2rem;
+  white-space: nowrap;
+}
+
+.btn-sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.btn-sound-toggle:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.btn-sound-toggle.muted {
+  color: #94a3b8;
 }
 
 .timer-controls {

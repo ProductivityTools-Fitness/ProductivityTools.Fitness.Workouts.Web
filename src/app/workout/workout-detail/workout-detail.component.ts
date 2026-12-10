@@ -9,6 +9,7 @@ import { Workout, WorkoutExercise, WorkoutSet } from '../models/workout';
 import { TrackingType } from '../../exercise/models/exercise';
 import { ExerciseService } from '../../exercise/exercise.service';
 import { NotificationService } from '../../notification/notification.service';
+import { TimerSoundService } from '../timer-sound.service';
 
 /** An editable cell of a set row. */
 export type SetField = 'weight' | 'reps' | 'duration' | 'distance';
@@ -28,6 +29,7 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
   private readonly workoutService = inject(WorkoutService);
   private readonly exerciseService = inject(ExerciseService);
   private readonly notificationService = inject(NotificationService);
+  readonly timerSound = inject(TimerSoundService);
 
   workoutId = signal<number | null>(null);
   workout = signal<Workout | null>(null);
@@ -82,7 +84,9 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
   isDeletingWorkout = signal<boolean>(false);
 
   /** The stopwatch that is currently counting, at most one at a time. */
-  activeTimer = signal<{ setId: number; startedAtMs: number; baseSeconds: number } | null>(null);
+  activeTimer = signal<{ setId: number; startedAtMs: number; baseSeconds: number; targetSeconds: number | null } | null>(null);
+  /** Set id whose stopwatch already beeped on reaching its target - beep once, not every tick. */
+  private timerTargetReachedForSetId: number | null = null;
   /** Sets whose time was typed or measured during this session. */
   private measuredDurationSetIds = signal<ReadonlySet<number>>(new Set<number>());
 
@@ -159,6 +163,7 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
     if (this.timerInterval != null) return;
     this.timerInterval = setInterval(() => {
       this.currentTime.set(new Date());
+      this.checkTimerTarget();
       void this.syncWakeLock();
     }, 1000);
   }
@@ -265,13 +270,48 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
     }
     // Only one stopwatch runs at a time; the previous one is saved before switching.
     this.stopTimer();
+    this.timerSound.unlock();
     this.startDurationTimer();
+    const resuming = this.wasDurationMeasured(set);
     this.activeTimer.set({
       setId: set.id,
       startedAtMs: Date.now(),
       // Resume a paused measurement, but never continue from the previous workout's time.
-      baseSeconds: this.wasDurationMeasured(set) ? set.durationSeconds ?? 0 : 0,
+      baseSeconds: resuming ? set.durationSeconds ?? 0 : 0,
+      // The time carried over from the last workout is the goal for this one: beep on reaching it.
+      targetSeconds: !resuming && (set.durationSeconds ?? 0) > 0 ? set.durationSeconds! : null,
     });
+    this.timerTargetReachedForSetId = null;
+  }
+
+  /** Target of the running stopwatch (previous time), or null when there is none. */
+  timerTargetSeconds(set: WorkoutSet): number | null {
+    const timer = this.activeTimer();
+    return timer != null && set.id != null && timer.setId === set.id ? timer.targetSeconds : null;
+  }
+
+  /** True while the stopwatch runs past the previous time. */
+  isTimerPastTarget(set: WorkoutSet): boolean {
+    const target = this.timerTargetSeconds(set);
+    const running = this.runningSeconds(set);
+    return target != null && running != null && running >= target;
+  }
+
+  /** Beeps once when the running stopwatch reaches the time from the previous workout. */
+  private checkTimerTarget(): void {
+    const timer = this.activeTimer();
+    if (timer == null || timer.targetSeconds == null || this.timerTargetReachedForSetId === timer.setId) {
+      return;
+    }
+    const elapsed = Math.floor((this.currentTime().getTime() - timer.startedAtMs) / 1000);
+    if (timer.baseSeconds + elapsed >= timer.targetSeconds) {
+      this.timerTargetReachedForSetId = timer.setId;
+      this.timerSound.beep();
+      const set = this.findSetById(timer.setId);
+      this.notificationService.showSuccess(
+        `Time's up - ${this.formatSetDuration(timer.targetSeconds)} reached${set ? ` (set ${set.setNumber})` : ''}!`
+      );
+    }
   }
 
   /** Clears the measured time so the counter starts from zero again. */
@@ -697,13 +737,32 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
     return countdown != null && countdown.exerciseKey === this.getExerciseKey(exercise);
   }
 
-  /** Seconds left of the rest period, or null when this exercise is not resting. */
+  /**
+   * Seconds left of the rest period, or null when this exercise is not resting. Once the break
+   * is over the value goes negative and keeps counting - the overtime shows how late the next
+   * set is, until it is ticked off or the rest is skipped.
+   */
   restRemainingSeconds(exercise: WorkoutExercise): number | null {
     const countdown = this.restCountdown();
     if (countdown == null || countdown.exerciseKey !== this.getExerciseKey(exercise)) {
       return null;
     }
-    return Math.max(0, Math.ceil((countdown.endsAtMs - this.currentTime().getTime()) / 1000));
+    return Math.ceil((countdown.endsAtMs - this.currentTime().getTime()) / 1000);
+  }
+
+  /** True when the planned rest has elapsed and the timer is counting overtime. */
+  isRestOvertime(exercise: WorkoutExercise): boolean {
+    const remaining = this.restRemainingSeconds(exercise);
+    return remaining != null && remaining < 0;
+  }
+
+  /** Remaining rest as m:ss, with a leading minus once in overtime (e.g. "-0:15"). */
+  formatRestRemaining(exercise: WorkoutExercise): string {
+    const remaining = this.restRemainingSeconds(exercise);
+    if (remaining == null) return '';
+    return remaining < 0
+      ? `-${this.formatSetDuration(-remaining)}`
+      : this.formatSetDuration(remaining);
   }
 
   /** Starts counting the break after a set has been checked off. */
@@ -714,6 +773,7 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
     }
 
     this.clearRestCountdownTimeout();
+    this.timerSound.unlock();
     this.startDurationTimer();
     this.restCountdown.set({
       exerciseKey: this.getExerciseKey(exercise),
@@ -721,10 +781,12 @@ export class WorkoutDetailComponent implements OnInit, OnDestroy {
       totalSeconds: seconds,
     });
 
+    // Only notify when the break ends; the badge keeps running (into negative time) so the
+    // user sees how far past the planned rest they are.
     const exerciseName = exercise.exercise?.name ?? 'exercise';
     this.restCountdownTimeout = setTimeout(() => {
-      this.restCountdown.set(null);
       this.restCountdownTimeout = null;
+      this.timerSound.beep();
       this.notificationService.showSuccess(`Rest is over - ${exerciseName}, next set!`);
     }, seconds * 1000);
   }
