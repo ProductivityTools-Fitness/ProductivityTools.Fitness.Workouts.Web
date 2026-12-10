@@ -324,6 +324,28 @@
   align-items: flex-start;
   gap: 0.5rem;
   margin-bottom: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* Rest badge, WakeLock badge, delete button and the rest-time editor. */
+.exercise-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+/* On phones there is no room next to the name: move the actions to their own line. */
+@media (max-width: 639px) {
+  .exercise-header-actions {
+    flex-basis: 100%;
+    padding-left: calc(40px + 0.65rem); /* line up with the exercise name, past the icon */
+  }
+
+  .exercise-header-actions .rest-timer-edit {
+    flex-basis: 100%;
+  }
 }
 
 .exercise-header-main {
